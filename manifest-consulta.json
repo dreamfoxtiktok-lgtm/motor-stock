@@ -1,6 +1,6 @@
 {
-  "name": "Motor Stock — Consulta",
-  "short_name": "Consulta Motores",
+  "name": "Consulta Motor Stock",
+  "short_name": "Consulta Motor Stock",
   "description": "Consulta e busca de motores cadastrados",
   "id": "/consulta.html",
   "start_url": "/consulta.html",
