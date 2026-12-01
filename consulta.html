@@ -381,11 +381,8 @@
     preencherSelect('fRpm',      distintos(motorsFiltrados('fRpm'),      m=>m.rpm),               '— RPM —');
     preencherSelect('fEixo',     distintos(motorsFiltrados('fEixo'),     m=>m.eixo),              '— Eixo —');
     // redutora: opções conforme o subconjunto compatível
-    const subR = motorsFiltrados('fRedutora');
-    const extrasR = [];
-    if (subR.some(m=>m.redutora))  extrasR.push({v:'__com__', l:'Sim'});
-    if (subR.some(m=>!m.redutora)) extrasR.push({v:'__sem__', l:'Não'});
-    preencherSelect('fRedutora', [], '— Redutora —', extrasR);
+    // redutora: sim/não sempre visíveis (não esconde a opção sem resultado)
+    preencherSelect('fRedutora', [], '— Redutora —', [{v:'__com__', l:'Sim'}, {v:'__sem__', l:'Não'}]);
   }
 
   // mudou um filtro → re-encadeia as listas e re-renderiza

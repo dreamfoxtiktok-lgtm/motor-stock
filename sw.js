@@ -1,4 +1,4 @@
-const CACHE_NAME = 'motor-stock-v37';  // ⚠ INCREMENTAR a cada novo deploy
+const CACHE_NAME = 'motor-stock-v38';  // ⚠ INCREMENTAR a cada novo deploy
 const ASSETS = [
   '/index.html',
   '/consulta.html',
