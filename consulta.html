@@ -383,9 +383,9 @@
     // redutora: opções conforme o subconjunto compatível
     const subR = motorsFiltrados('fRedutora');
     const extrasR = [];
-    if (subR.some(m=>m.redutora))  extrasR.push({v:'__com__', l:'Com redutora'});
-    if (subR.some(m=>!m.redutora)) extrasR.push({v:'__sem__', l:'Sem redutora'});
-    preencherSelect('fRedutora', distintos(subR.filter(m=>m.redutora), m=>m.reducao), '— Redutora —', extrasR);
+    if (subR.some(m=>m.redutora))  extrasR.push({v:'__com__', l:'Sim'});
+    if (subR.some(m=>!m.redutora)) extrasR.push({v:'__sem__', l:'Não'});
+    preencherSelect('fRedutora', [], '— Redutora —', extrasR);
   }
 
   // mudou um filtro → re-encadeia as listas e re-renderiza
