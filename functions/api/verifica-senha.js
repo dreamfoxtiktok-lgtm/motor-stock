@@ -89,7 +89,9 @@ export async function onRequestPost(context) {
 
   // .trim() no valor da env var: defesa contra newline/espaço colado no painel
   const envSenha = (env.SENHA_EQUIPE || '').trim();
-  const ok = senha === envSenha;
+  const envDemo  = (env.SENHA_DEMO   || '').trim();   // senha de DEMONSTRAÇÃO (só leitura)
+  const ehDemo   = !!envDemo && senha === envDemo;
+  const ok       = (senha === envSenha) || ehDemo;
 
   // atraso fixo (anti força-bruta / timing)
   await new Promise(r => setTimeout(r, 400));
@@ -103,15 +105,20 @@ export async function onRequestPost(context) {
     if (env.FB_SERVICE_ACCOUNT) {
       try {
         const sa = JSON.parse(env.FB_SERVICE_ACCOUNT);
-        token = await emitirCustomToken(sa, 'equipe', { equipe: true });
+        // DEMO → claim extra { demo:true }: as Security Rules liberam LEITURA mas
+        // bloqueiam qualquer gravação. EQUIPE → acesso total.
+        token = ehDemo
+          ? await emitirCustomToken(sa, 'demo',   { equipe: true, demo: true })
+          : await emitirCustomToken(sa, 'equipe', { equipe: true });
       } catch (e) {
         console.error('[verifica-senha] falha ao emitir custom token:', e && e.message || e);
         // não vaza detalhe ao cliente; segue sem token (não bloqueia o login)
       }
     }
 
+    const modo = ehDemo ? 'demo' : 'equipe';
     return new Response(
-      JSON.stringify(token ? { ok: true, token } : { ok: true }),
+      JSON.stringify(token ? { ok: true, token, modo } : { ok: true, modo }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   }

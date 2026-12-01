@@ -65,12 +65,16 @@ service cloud.firestore {
     // ⚠ PUBLICAR estas regras só DEPOIS de: (1) secret FB_SERVICE_ACCOUNT no Cloudflare,
     // (2) deploy do app novo, (3) teste de login OK. Antes disso, manter a regra antiga.
     function daEquipe() { return request.auth != null && request.auth.token.equipe == true; }
+    // ESCRITA: exige equipe E que NÃO seja a senha de DEMONSTRAÇÃO (claim demo:true).
+    // A senha de demo passa em daEquipe() (lê tudo), mas é barrada aqui em QUALQUER
+    // gravação — a trava é no servidor, não depende da tela.
+    function podeEscrever() { return daEquipe() && request.auth.token.demo != true; }
 
     match /motores/{doc} {
       allow read:   if daEquipe();
-      allow create: if daEquipe() && motorValido(request.resource.data);
-      allow update: if daEquipe() && motorValido(request.resource.data);
-      allow delete: if daEquipe();
+      allow create: if podeEscrever() && motorValido(request.resource.data);
+      allow update: if podeEscrever() && motorValido(request.resource.data);
+      allow delete: if podeEscrever();
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -88,9 +92,9 @@ service cloud.firestore {
     }
     match /tags/{tag} {
       allow read:   if daEquipe();
-      allow create: if daEquipe() && tagValida(request.resource.data);
+      allow create: if podeEscrever() && tagValida(request.resource.data);
       allow update: if false;        // nunca atualiza → recriar tag existente falha (unicidade)
-      allow delete: if daEquipe();
+      allow delete: if podeEscrever();
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -112,9 +116,9 @@ service cloud.firestore {
     }
     match /fotos/{motorId} {
       allow read:   if daEquipe();
-      allow create: if daEquipe() && fotoValida(request.resource.data);
-      allow update: if daEquipe() && fotoValida(request.resource.data);
-      allow delete: if daEquipe();
+      allow create: if podeEscrever() && fotoValida(request.resource.data);
+      allow update: if podeEscrever() && fotoValida(request.resource.data);
+      allow delete: if podeEscrever();
     }
 
     // nega tudo que não casar acima

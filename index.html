@@ -2040,7 +2040,35 @@
     return ok;
   }
 
+  /* ══ MODO DEMONSTRAÇÃO ══
+     Senha de demo → token com claim { demo:true }. As Security Rules já barram
+     QUALQUER gravação no servidor; aqui só evitamos o "erro feio" na tela:
+     banner fixo, botão Salvar desativado e travas nas ações de escrita.
+     O Excel/impressão continuam funcionando (são gerados no próprio aparelho). */
+  window.MODO_DEMO = false;
+  function bloqueadoNoDemo(){
+    if (window.MODO_DEMO){ flash('🔒 Modo demonstração — alterações não são salvas.'); return true; }
+    return false;
+  }
+  function aplicarModoDemo(on){
+    window.MODO_DEMO = !!on;
+    let b = document.getElementById('demoBanner');
+    if (on){
+      if (!b){
+        b = document.createElement('div');
+        b.id = 'demoBanner';
+        b.textContent = '🔒 MODO DEMONSTRAÇÃO — somente visualização; nada é salvo na nuvem';
+        b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1500;background:#f5c518;color:#1a2744;font-weight:700;font-size:12px;letter-spacing:.02em;padding:9px 16px;border-radius:20px;box-shadow:0 6px 20px rgba(0,0,0,.32);max-width:92vw;text-align:center;';
+        document.body.appendChild(b);
+      }
+      b.style.display = 'block';
+      const btn = document.getElementById('btnSalvar');
+      if (btn){ btn.disabled = true; btn.style.opacity = '.45'; btn.style.cursor = 'not-allowed'; btn.title = 'Desativado no modo demonstração'; }
+    } else if (b){ b.style.display = 'none'; }
+  }
+
   async function saveMotor() {
+    if (bloqueadoNoDemo()) return;
     if (!(await garantirNuvem())) return;
 
     const carcaca = document.getElementById('f_carcaca').value.trim();
@@ -2444,6 +2472,7 @@
     const alvo = deleteTarget;
     closeModal();
     if (!alvo) return;
+    if (bloqueadoNoDemo()) return;
     if (!(await garantirNuvem())) return;   // não apaga em modo local (voltaria ao sincronizar)
     try {
       await Store.remove(alvo);             // aguarda o Firestore confirmar a exclusão
@@ -2707,6 +2736,7 @@
         });
       },
       async add(data) {
+        if (window.MODO_DEMO) { window.flash && window.flash('🔒 Modo demonstração — nada é salvo na nuvem.'); return; }
         const payload = { ...data, createdAt: new Date().toLocaleDateString('pt-BR'), createdTS: Date.now() };
         const tag = tagNorm(data.tag);
         // tag é obrigatória no app; se por algum motivo vier vazia, grava sem índice
@@ -2720,6 +2750,7 @@
         return ref.id;                                     // devolve o id (usado pela foto no #1)
       },
       async update(id, data) {
+        if (window.MODO_DEMO) { window.flash && window.flash('🔒 Modo demonstração — nada é salvo na nuvem.'); return; }
         const payload = { ...data, updatedAt: new Date().toLocaleDateString('pt-BR') };
         // ao desmarcar flange, remove flangeFuros do documento pra não deixar dado órfão
         if (data.flange === false) payload.flangeFuros = deleteField();
@@ -2744,6 +2775,7 @@
         }
       },
       async remove(id) {
+        if (window.MODO_DEMO) { window.flash && window.flash('🔒 Modo demonstração — nada é salvo na nuvem.'); return; }
         const atual = (window.motors || []).find(m => m.id === id) || {};
         const t = tagNorm(atual.tag);
         const batch = writeBatch(db);
@@ -2773,6 +2805,7 @@
     //   O doc é sempre REESCRITO com o estado final; se não sobrar nenhuma foto,
     //   o doc inteiro é apagado (as regras exigem pelo menos uma imagem).
     async function savePhotos(motorId, ops) {
+      if (window.MODO_DEMO) { window.flash && window.flash('🔒 Modo demonstração — nada é salvo na nuvem.'); return; }
       const ref = doc(db, 'fotos', motorId);
       // só precisa ler o doc atual se algum slot vai ser MANTIDO
       const needRead = (ops[1] && ops[1].action === 'keep') || (ops[2] && ops[2].action === 'keep');
@@ -2799,6 +2832,7 @@
       return s.exists() ? s.data() : null;
     }
     async function deletePhoto(motorId) {
+      if (window.MODO_DEMO) return;
       try { await deleteDoc(doc(db, 'fotos', motorId)); } catch (e) { console.warn('[deletePhoto]', e); }
     }
 
@@ -2821,6 +2855,10 @@
         try { sessionStorage.setItem('ms_auth', '1'); } catch {}
         const ov = document.getElementById('lockOverlay');
         if (ov) ov.style.display = 'none';
+        // modo demonstração: lê a claim do token (persiste entre recarregamentos)
+        user.getIdTokenResult()
+          .then(r => { if (window.aplicarModoDemo) window.aplicarModoDemo(!!(r && r.claims && r.claims.demo === true)); })
+          .catch(() => {});
       }
     });
 
