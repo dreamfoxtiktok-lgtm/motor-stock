@@ -74,9 +74,24 @@
   .filtros select:not([data-vazio]) { border-color:var(--yellow); color:var(--yellow); }
   .filtros-acao { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:22px; }
   .list-label { font-size:11px; color:var(--muted); font-family:'Share Tech Mono',monospace; padding:0 2px; }
-  .prompt-busca { padding:40px 20px; text-align:center; color:var(--muted); }
-  .prompt-busca svg { width:42px; height:42px; opacity:.3; margin-bottom:12px; }
-  .prompt-busca p { font-size:13px; line-height:1.7; }
+  .prompt-busca { padding:46px 22px 38px; text-align:center; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:13px; }
+  .pb-badge {
+    width:86px; height:86px; border-radius:50%; display:flex; align-items:center; justify-content:center; position:relative;
+    background:radial-gradient(circle at 50% 42%, rgba(245,197,24,.15), rgba(245,197,24,0) 68%);
+    border:1px solid rgba(245,197,24,.22);
+  }
+  .pb-badge svg { width:38px; height:38px; color:var(--yellow); opacity:.92; }
+  .pb-badge::after { content:''; position:absolute; inset:-7px; border-radius:50%; border:1px dashed rgba(245,197,24,.2); animation:pbRot 20s linear infinite; }
+  @keyframes pbRot { to { transform:rotate(360deg); } }
+  .prompt-busca h3 { font-size:15px; font-weight:700; color:var(--white); letter-spacing:.02em; }
+  .prompt-busca p { font-size:12.5px; line-height:1.6; max-width:300px; }
+  .pb-hints { display:flex; flex-wrap:wrap; gap:7px; justify-content:center; margin-top:3px; }
+  .pb-hint {
+    font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--muted);
+    background:var(--card-bg); border:1px solid var(--navy-light); border-radius:20px;
+    padding:6px 13px; cursor:pointer; transition:border-color .15s,color .15s,background .15s;
+  }
+  .pb-hint:hover, .pb-hint:focus-visible { border-color:var(--yellow); color:var(--yellow); background:rgba(245,197,24,.06); }
 
   /* botões */
   .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:5px 11px; border:none; border-radius:var(--radius); font-size:11px; font-weight:700; cursor:pointer; transition:opacity .15s,transform .1s; font-family:'Inter',sans-serif; letter-spacing:0.03em; }
@@ -86,9 +101,20 @@
   .btn-ghost:hover { border-color:var(--muted); color:var(--white); }
 
   /* nameplate card (read-only) */
-  .nameplate { background:var(--card-bg); border:1px solid var(--navy-light); border-radius:8px; overflow:hidden; transition:border-color .2s; }
-  .nameplate:hover { border-color:rgba(245,197,24,.3); }
-  .np-identity { background:var(--navy-mid); padding:10px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--navy-light); gap:8px; }
+  .nameplate {
+    position:relative; background:var(--card-bg); border:1px solid var(--navy-light);
+    border-left:3px solid var(--st,var(--navy-light)); border-radius:8px; overflow:hidden;
+    transition:border-color .2s, box-shadow .2s, transform .2s;
+    animation:npIn .34s cubic-bezier(.2,.7,.3,1) backwards;
+  }
+  .nameplate:hover { border-color:rgba(245,197,24,.35); box-shadow:0 6px 22px rgba(0,0,0,.22); transform:translateY(-1px); }
+  @keyframes npIn { from { opacity:0; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
+  .np-identity {
+    position:relative; background:var(--navy-mid);
+    background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(0,0,0,.09));
+    padding:10px 14px; display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--navy-light); gap:8px;
+  }
   .np-id-left { display:flex; flex-direction:column; gap:2px; }
   .np-id-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .np-tag { font-family:'Share Tech Mono',monospace; font-size:12px; font-weight:700; color:var(--yellow); background:rgba(245,197,24,.12); border:1px solid rgba(245,197,24,.3); padding:2px 8px; border-radius:3px; letter-spacing:0.06em; }
@@ -118,9 +144,14 @@
   .np-date { font-family:'Share Tech Mono',monospace; font-size:10px; color:#4a5570; }
   @media (max-width:520px) { .np-panels { grid-template-columns:1fr; } .np-panel + .np-panel { border-left:none; border-top:1px solid var(--navy-light); } }
 
-  .empty { padding:40px 20px; text-align:center; color:var(--muted); }
-  .empty svg { width:44px; height:44px; margin-bottom:12px; opacity:.3; }
-  .empty p { font-size:13px; line-height:1.6; }
+  .empty { padding:46px 22px; text-align:center; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .empty-badge {
+    width:82px; height:82px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:var(--card-bg); border:1px solid var(--navy-light);
+  }
+  .empty-badge svg { width:36px; height:36px; opacity:.45; color:var(--muted); }
+  .empty h3 { font-size:14.5px; font-weight:700; color:var(--white); }
+  .empty p { font-size:12.5px; line-height:1.6; max-width:280px; }
 
   .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom,0px)); left:50%; transform:translateX(-50%) translateY(120px); background:var(--success); color:#0d2a1a; font-size:13px; font-weight:700; padding:10px 18px; border-radius:16px; z-index:999; transition:transform .25s ease; max-width:min(92vw,440px); text-align:center; box-shadow:0 6px 20px rgba(0,0,0,.28); }
   .toast.show { transform:translateX(-50%) translateY(0); }
@@ -142,9 +173,67 @@
   .lock-box input { width:100%; background:var(--input-bg); border:1px solid var(--navy-light); border-radius:var(--radius); color:var(--white); font-size:14px; padding:11px 14px; outline:none; text-align:center; }
   .lock-box input:focus { border-color:var(--yellow); box-shadow:0 0 0 2px rgba(245,197,24,.12); }
   .lock-msg { font-size:12px; color:var(--danger); min-height:16px; margin-top:10px; }
+
+  /* ══ brilho metálico girando na ponta do eixo (igual ao app principal) ══ */
+  .eixo-spin {
+    position:absolute; left:var(--eixo-x); top:var(--eixo-y);
+    width:var(--eixo-d); height:var(--eixo-d);
+    margin-left:calc(var(--eixo-d) / -2); margin-top:calc(var(--eixo-d) / -2);
+    border-radius:50%; pointer-events:none; mix-blend-mode:screen; opacity:.9; filter:blur(.35px);
+    background:conic-gradient(from 0deg,
+      rgba(255,255,255,0) 0deg, rgba(255,255,255,.65) 38deg, rgba(255,255,255,0) 88deg,
+      rgba(255,255,255,0) 180deg, rgba(255,255,255,.42) 218deg, rgba(255,255,255,0) 268deg,
+      rgba(255,255,255,0) 360deg);
+    box-shadow:0 0 4px rgba(255,255,255,.35); animation:eixoGira .55s linear infinite;
+  }
+  @keyframes eixoGira { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .eixo-spin { animation:none; opacity:.5; } }
+
+  /* ══ tela de abertura animada ══ */
+  .boot-splash {
+    position:fixed; inset:0; z-index:2000; background:#0f1724;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+    transition:opacity .55s ease;
+  }
+  .boot-splash.hide { opacity:0; pointer-events:none; }
+  .boot-splash .boot-logo {
+    width:120px; height:120px; border-radius:50%; overflow:hidden; position:relative;
+    box-shadow:0 10px 34px rgba(0,0,0,.45); --eixo-x:15%; --eixo-y:52%; --eixo-d:24px;
+  }
+  .boot-splash .boot-logo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .boot-splash .boot-title { font-size:19px; font-weight:700; letter-spacing:.1em; color:#f0f4ff; }
+  .boot-splash .boot-sub { font-size:11px; color:#8a94ad; font-family:'Share Tech Mono',monospace; letter-spacing:.06em; }
 </style>
 </head>
 <body>
+
+<!-- ══ TELA DE ABERTURA ANIMADA — eixo girando, some sozinha ══ -->
+<div class="boot-splash" id="bootSplash">
+  <div class="boot-logo">
+    <img src="/icons/icon-512.png" alt="Motor Stock" width="120" height="120">
+    <span class="eixo-spin" aria-hidden="true"></span>
+  </div>
+  <div class="boot-title">MOTOR STOCK</div>
+  <div class="boot-sub">Consulta de Motores</div>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById('bootSplash');
+    if (!el) return;
+    var MIN = 1100, start = Date.now(), done = false;
+    function hide() {
+      if (done) return; done = true;
+      var wait = Math.max(0, MIN - (Date.now() - start));
+      setTimeout(function () {
+        el.classList.add('hide');
+        setTimeout(function () { el.style.display = 'none'; }, 600);
+      }, wait);
+    }
+    if (document.readyState === 'complete') hide();
+    else window.addEventListener('load', hide);
+    setTimeout(hide, 3000);   // trava de segurança
+  })();
+</script>
 
 <header>
   <div class="logo">
@@ -307,6 +396,14 @@
     onFiltroChange();
   }
 
+  // chip do estado vazio → foca (e abre, onde o browser suportar) o filtro
+  function abrirFiltro(id){
+    const s = document.getElementById(id);
+    if (!s) return;
+    s.focus();
+    try { if (s.showPicker) s.showPicker(); } catch {}
+  }
+
   // redutora: '' = todos | __com__ | __sem__ | <reducao específica>
   function matchRedutora(m, f){
     if (!f) return true;
@@ -334,9 +431,16 @@
     // sem nenhum filtro: NÃO lista tudo — pede pra escolher
     if (!algum){
       lbl.textContent = '';
+      const hints = [['fPotencia','Potência'],['fCarcaca','Carcaça'],['fRpm','RPM'],['fEixo','Eixo'],['fRedutora','Redutora']];
       list.innerHTML = `<div class="prompt-busca">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-        <p>Escolha um filtro acima — potência, carcaça, RPM, eixo ou redutora —<br>para encontrar os motores.</p></div>`;
+        <div class="pb-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        </div>
+        <h3>Encontre seu motor</h3>
+        <p>Escolha um filtro para começar — ou toque num abaixo.</p>
+        <div class="pb-hints">
+          ${hints.map(([id,l]) => `<button class="pb-hint" onclick="abrirFiltro('${id}')">${l}</button>`).join('')}
+        </div></div>`;
       return;
     }
 
@@ -352,16 +456,20 @@
 
     if (!n){
       list.innerHTML = `<div class="empty">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-        <p>Nenhum motor com esse filtro.</p></div>`;
+        <div class="empty-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35M8 11h6"/></svg>
+        </div>
+        <h3>Nenhum motor encontrado</h3>
+        <p>Nenhum motor bate com esse filtro. Tente afrouxar um dos critérios.</p></div>`;
       return;
     }
 
-    list.innerHTML = filtered.map(m => {
+    list.innerHTML = filtered.map((m,i) => {
       const tagLabel = escapeHtml(m.tag || ('#'+String(motores.indexOf(m)+1).padStart(3,'0')));
       const si = statusInfo(m);
+      const delay = Math.min(i,9)*42;
       return `
-      <div class="nameplate">
+      <div class="nameplate" style="--st:${si.color};animation-delay:${delay}ms">
         <div class="np-identity">
           <div class="np-id-left">
             <div class="np-id-top">
