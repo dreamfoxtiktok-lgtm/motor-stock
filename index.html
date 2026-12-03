@@ -2080,7 +2080,11 @@
 
     // tag é obrigatória e única (ignora o próprio motor em edição)
     if (!tag) { flash('⚠ Informe o Nº de Tag — sem tag não é possível cadastrar'); return; }
-    const dup = motors.find(m => (m.tag||'').trim().toUpperCase() === tag && m.id !== editingId);
+    // normaliza IGUAL ao id do índice no servidor ('/' vira '-'), senão "A/1" e
+    // "A-1" passariam aqui mas colidiriam lá (mensagem de erro confusa).
+    const normTag = s => (s || '').trim().toUpperCase().replace(/\//g, '-');
+    const tagN = normTag(tag);
+    const dup = motors.find(m => normTag(m.tag) === tagN && m.id !== editingId);
     if (dup) {
       flash(`⛔ Tag "${tag}" já cadastrada (carcaça ${dup.carcaca}). Use outra tag.`);
       return;
@@ -2178,14 +2182,19 @@
     } catch (e) {
       // NÃO engole mais o erro: mostra o motivo real do Firestore e preserva o form
       console.error('[saveMotor] falha ao salvar no Firestore:', e);
-      const code = e && e.code ? ` [${e.code}]` : '';
-      const msg  = (e && e.message) ? e.message : String(e);
-      flash('✗ NÃO salvou' + code + ': ' + msg);
-      // dica específica pro caso mais comum (regras recusando o documento).
-      // Com o índice de tags, permission-denied também pode ser TAG DUPLICADA
-      // numa corrida (outro aparelho gravou a mesma tag primeiro).
-      if (e && e.code === 'permission-denied') {
-        flash('⚠ Pode ser TAG já usada por outro aparelho, ou regra do Firestore (tamanho/tipo). Confira a tag e os campos.');
+      if (e && e.code === 'tag-duplicada') {
+        // duplicidade CONFIRMADA no servidor (o motor dono existe de verdade)
+        flash('⛔ ' + e.message + ' Use outra tag.');
+      } else {
+        const code = e && e.code ? ` [${e.code}]` : '';
+        const msg  = (e && e.message) ? e.message : String(e);
+        flash('✗ NÃO salvou' + code + ': ' + msg);
+        // permission-denied que chegou até aqui NÃO é tag órfã (essa já foi curada
+        // sozinha) nem duplicidade real (viraria 'tag-duplicada'): sobra regra do
+        // Firestore (campo grande/tipo) ou sessão sem a claim 'equipe'.
+        if (e && e.code === 'permission-denied') {
+          flash('⚠ O Firestore recusou os dados (algum campo fora do limite) ou sua sessão expirou. Confira os campos ou entre com a senha de novo.');
+        }
       }
     } finally {
       if (btnSave) btnSave.disabled = false;
@@ -2622,7 +2631,7 @@
   import {
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
     collection, query, orderBy, onSnapshot, addDoc, updateDoc, deleteDoc, doc, deleteField, enableNetwork,
-    writeBatch, getDoc, setDoc
+    writeBatch, getDoc, getDocs, setDoc
   } from '/vendor/firebase/firebase-firestore.js';
   import { getAuth, signInAnonymously, signInWithCustomToken, signOut, onAuthStateChanged }
     from '/vendor/firebase/firebase-auth.js';
@@ -2671,6 +2680,63 @@
     const tagDocId = t => String(t || '').trim().toUpperCase().replace(/\//g, '-');
     const tagRef   = t => doc(db, 'tags', tagDocId(t));
     const tagNorm  = t => String(t || '').trim().toUpperCase();
+
+    // Descobre o motivo REAL de uma reserva de tag ter falhado:
+    //   'none'   → não existe doc tags/{TAG}: a falha foi OUTRA coisa (validação,
+    //              sem claim 'equipe', campo grande demais) — não é duplicidade.
+    //   'dup'    → existe tags/{TAG} E o motor dono ainda existe → duplicada de verdade.
+    //   'orphan' → existe tags/{TAG} mas o motor dono sumiu → reserva órfã (lixo),
+    //              pode ser liberada com segurança.
+    async function diagnosticarTag(tag) {
+      try {
+        const snap = await getDoc(tagRef(tag));
+        if (!snap.exists()) return { kind: 'none' };
+        const motorId = snap.get('motorId');
+        if (motorId) {
+          const ms = await getDoc(doc(db, 'motores', motorId));
+          if (ms.exists()) return { kind: 'dup', motorId, motor: ms.data() };
+        }
+        return { kind: 'orphan', motorId: motorId || null };
+      } catch (e) {
+        // sem conseguir ler o índice, não dá pra afirmar nada
+        return { kind: 'unknown', error: e };
+      }
+    }
+
+    // ── Manutenção: tags ÓRFÃS (reservas no índice sem motor dono) ──────────
+    // Rodar no console do app LOGADO COMO EQUIPE (a sessão precisa da claim):
+    //   await MS_diagTags()         → lista as órfãs (NÃO apaga nada)
+    //   await MS_limparTagsOrfas()  → apaga as órfãs confirmadas (bloqueado no demo)
+    // Uma órfã é uma tag cujo motorId não aponta pra nenhum motor existente — é o
+    // que fazia o app recusar um cadastro novo dizendo "tag já cadastrada".
+    window.MS_diagTags = async function () {
+      const tagsSnap = await getDocs(collection(db, 'tags'));
+      const idsMotores = new Set((window.motors || []).map(m => m.id));
+      const orfas = [];
+      for (const d of tagsSnap.docs) {
+        const data = d.data();
+        const motorId = data.motorId;
+        let existe = !!(motorId && idsMotores.has(motorId));
+        if (motorId && !existe) {                 // confirma no servidor antes de marcar
+          try { existe = (await getDoc(doc(db, 'motores', motorId))).exists(); } catch {}
+        }
+        if (!existe) orfas.push({ tagDocId: d.id, tag: data.tag || '', motorId: motorId || '(sem motorId)' });
+      }
+      console.log('[MS_diagTags] ' + tagsSnap.size + ' tag(s) no índice · ' + orfas.length + ' órfã(s):');
+      if (orfas.length) console.table(orfas);
+      return orfas;
+    };
+    window.MS_limparTagsOrfas = async function () {
+      if (window.MODO_DEMO) { console.warn('[MS_limparTagsOrfas] Modo demonstração não apaga nada.'); return 0; }
+      const orfas = await window.MS_diagTags();
+      let ok = 0;
+      for (const o of orfas) {
+        try { await deleteDoc(doc(db, 'tags', o.tagDocId)); ok++; console.log('✓ liberada: ' + o.tagDocId); }
+        catch (e) { console.warn('✗ falhou: ' + o.tagDocId, (e && e.code) || e); }
+      }
+      console.log('[MS_limparTagsOrfas] ' + ok + '/' + orfas.length + ' tag(s) órfã(s) liberada(s).');
+      return ok;
+    };
 
     // garante um usuário anônimo válido (re-loga se a sessão caiu)
     async function ensureAuth() {
@@ -2742,12 +2808,38 @@
         // tag é obrigatória no app; se por algum motivo vier vazia, grava sem índice
         if (!tag) { await addDoc(col, payload); return; }
         // batch atômico: cria o motor E reserva a tag. Tag repetida → batch falha.
-        const batch = writeBatch(db);
-        const ref = doc(col);                              // gera o id do novo motor
-        batch.set(ref, payload);
-        batch.set(tagRef(tag), { motorId: ref.id, tag, createdTS: Date.now() });
-        await batch.commit();
-        return ref.id;                                     // devolve o id (usado pela foto no #1)
+        // (fábrica de batch: precisa ser refeito a cada tentativa, com id novo)
+        const montar = () => {
+          const batch = writeBatch(db);
+          const ref = doc(col);                            // gera o id do novo motor
+          batch.set(ref, payload);
+          batch.set(tagRef(tag), { motorId: ref.id, tag, createdTS: Date.now() });
+          return { batch, ref };
+        };
+        try {
+          const { batch, ref } = montar();
+          await batch.commit();
+          return ref.id;                                   // devolve o id (usado pela foto no #1)
+        } catch (e) {
+          // Só a reserva da tag pode derrubar o batch por duplicidade. Antes de
+          // berrar "já cadastrada", descobrir se é duplicata REAL ou tag órfã.
+          if (!(e && e.code === 'permission-denied')) throw e;
+          const diag = await diagnosticarTag(tag);
+          if (diag.kind === 'orphan') {
+            // reserva órfã (motor dono sumiu): libera e regrava UMA vez
+            try { await deleteDoc(tagRef(tag)); } catch {}
+            const { batch, ref } = montar();
+            await batch.commit();
+            window.flash && window.flash('♻ Tag estava "presa" por um registro antigo — liberei e cadastrei.');
+            return ref.id;
+          }
+          if (diag.kind === 'dup') {
+            const err = new Error('Tag "' + tag + '" já pertence a outro motor (carcaça ' + (diag.motor.carcaca || '?') + ').');
+            err.code = 'tag-duplicada';
+            throw err;
+          }
+          throw e;                                         // 'none'/'unknown' → a falha foi outra; repassa o motivo real
+        }
       },
       async update(id, data) {
         if (window.MODO_DEMO) { window.flash && window.flash('🔒 Modo demonstração — nada é salvo na nuvem.'); return; }
@@ -2765,18 +2857,42 @@
 
         // tag mudou → reserva a nova e libera a antiga, tudo no mesmo batch
         if (novoTag && novoTag !== velhoTag) {
-          const batch = writeBatch(db);
-          batch.update(doc(db, 'motores', id), payload);
-          batch.set(tagRef(novoTag), { motorId: id, tag: novoTag, createdTS: Date.now() });
-          if (velhoTag) batch.delete(tagRef(velhoTag));
-          await batch.commit();
+          const montar = () => {
+            const batch = writeBatch(db);
+            batch.update(doc(db, 'motores', id), payload);
+            batch.set(tagRef(novoTag), { motorId: id, tag: novoTag, createdTS: Date.now() });
+            if (velhoTag) batch.delete(tagRef(velhoTag));
+            return batch;
+          };
+          try {
+            await montar().commit();
+          } catch (e) {
+            if (!(e && e.code === 'permission-denied')) throw e;
+            const diag = await diagnosticarTag(novoTag);
+            // a nova tag já é reservada POR ESTE motor (lista local estava velha): só atualiza o doc
+            if (diag.kind === 'dup' && diag.motorId === id) { await updateDoc(doc(db, 'motores', id), payload); return; }
+            if (diag.kind === 'orphan') {
+              try { await deleteDoc(tagRef(novoTag)); } catch {}
+              await montar().commit();
+              window.flash && window.flash('♻ Tag estava "presa" por um registro antigo — liberei e atualizei.');
+              return;
+            }
+            if (diag.kind === 'dup') {
+              const err = new Error('Tag "' + novoTag + '" já pertence a outro motor (carcaça ' + (diag.motor.carcaca || '?') + ').');
+              err.code = 'tag-duplicada';
+              throw err;
+            }
+            throw e;
+          }
         } else {
           await updateDoc(doc(db, 'motores', id), payload);
         }
       },
       async remove(id) {
         if (window.MODO_DEMO) { window.flash && window.flash('🔒 Modo demonstração — nada é salvo na nuvem.'); return; }
-        const atual = (window.motors || []).find(m => m.id === id) || {};
+        let atual = (window.motors || []).find(m => m.id === id) || {};
+        // lista local velha? busca a tag no próprio doc, senão deixaríamos uma tag órfã
+        if (!atual.tag) { try { const s = await getDoc(doc(db, 'motores', id)); if (s.exists()) atual = s.data(); } catch {} }
         const t = tagNorm(atual.tag);
         const batch = writeBatch(db);
         batch.delete(doc(db, 'motores', id));
