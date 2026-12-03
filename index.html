@@ -2191,9 +2191,18 @@
         flash('✗ NÃO salvou' + code + ': ' + msg);
         // permission-denied que chegou até aqui NÃO é tag órfã (essa já foi curada
         // sozinha) nem duplicidade real (viraria 'tag-duplicada'): sobra regra do
-        // Firestore (campo grande/tipo) ou sessão sem a claim 'equipe'.
+        // Firestore (campo grande/tipo) ou sessão sem permissão de escrita.
         if (e && e.code === 'permission-denied') {
-          flash('⚠ O Firestore recusou os dados (algum campo fora do limite) ou sua sessão expirou. Confira os campos ou entre com a senha de novo.');
+          // autodiagnóstico na tela: sessão (demo / sem claim) x campo fora da regra
+          let quem = null;
+          try { if (window.MS_whoami) quem = await window.MS_whoami(); } catch {}
+          if (quem && quem.demo) {
+            flash('🔒 Você entrou com a senha de DEMONSTRAÇÃO — ela só lê, não grava. Saia e entre com a senha de EQUIPE.');
+          } else if (quem && !quem.equipe) {
+            flash('🔒 Sua sessão não tem permissão de equipe. Saia e entre de novo com a senha de EQUIPE.');
+          } else {
+            flash('⚠ O Firestore recusou algum CAMPO (fora do limite/tipo). No console rode MS_testWrite() pra confirmar, e confira campos longos (Observações, etc.).');
+          }
         }
       }
     } finally {
@@ -2736,6 +2745,34 @@
       }
       console.log('[MS_limparTagsOrfas] ' + ok + '/' + orfas.length + ' tag(s) órfã(s) liberada(s).');
       return ok;
+    };
+
+    // ── Diagnóstico de GRAVAÇÃO (rodar no console do app logado) ─────────────
+    // MS_whoami()    → mostra as claims do seu login (equipe? demo?) — demo NÃO grava.
+    // MS_testWrite() → tenta criar um motor MÍNIMO e válido e já apaga em seguida.
+    //   • "OK, escrita liberada" → sua sessão grava; a recusa é de ALGUM CAMPO do
+    //     formulário fora do limite das regras (ex.: Observações enorme, foto etc.).
+    //   • "permission-denied"    → é a SESSÃO (login demo ou claim 'equipe' ausente):
+    //     saia e entre de novo com a senha de EQUIPE.
+    window.MS_whoami = async function () {
+      const u = auth.currentUser;
+      if (!u) { console.warn('[MS_whoami] sem usuário logado.'); return null; }
+      const r = await u.getIdTokenResult(true);        // força refresh do token
+      const info = { uid: u.uid, equipe: r.claims.equipe === true, demo: r.claims.demo === true, expira: r.expirationTime };
+      console.log('[MS_whoami]', info);
+      return info;
+    };
+    window.MS_testWrite = async function () {
+      const payload = { carcaca: 'TESTE-DIAG', potencia: 'TESTE', createdTS: Date.now() };
+      try {
+        const ref = await addDoc(col, payload);
+        await deleteDoc(ref);                           // limpa o doc de teste
+        console.log('[MS_testWrite] ✓ OK, escrita liberada — a recusa é de algum CAMPO do formulário, não da sessão.');
+        return 'ok';
+      } catch (e) {
+        console.warn('[MS_testWrite] ✗ ' + ((e && e.code) || e) + ' — ' + ((e && e.message) || ''));
+        return (e && e.code) || 'erro';
+      }
     };
 
     // garante um usuário anônimo válido (re-loga se a sessão caiu)
