@@ -2201,7 +2201,10 @@
           } else if (quem && !quem.equipe) {
             flash('🔒 Sua sessão não tem permissão de equipe. Saia e entre de novo com a senha de EQUIPE.');
           } else {
-            flash('⚠ O Firestore recusou algum CAMPO (fora do limite/tipo). No console rode MS_testWrite() pra confirmar, e confira campos longos (Observações, etc.).');
+            // sessão OK (equipe, não-demo) + dados válidos → quase sempre são as
+            // REGRAS do Firestore desatualizadas no console (não sobem sozinhas):
+            // falta o bloco tags/ ou a lista de campos do motor está antiga.
+            flash('⚠ Gravação recusada pelas regras do Firestore. Republique o firestore.rules no console do Firebase (bloco "tags/" + campos novos). No console do app, MS_testWrite() confirma.');
           }
         }
       }
