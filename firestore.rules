@@ -68,7 +68,10 @@ service cloud.firestore {
     // ESCRITA: exige equipe E que NÃO seja a senha de DEMONSTRAÇÃO (claim demo:true).
     // A senha de demo passa em daEquipe() (lê tudo), mas é barrada aqui em QUALQUER
     // gravação — a trava é no servidor, não depende da tela.
-    function podeEscrever() { return daEquipe() && request.auth.token.demo != true; }
+    // IMPORTANTE: usar .get('demo', false) — acessar request.auth.token.demo direto
+    // quando a claim NÃO existe (token de equipe) faz a condição falhar e BLOQUEIA
+    // toda gravação. O .get com padrão false trata o token de equipe (sem 'demo').
+    function podeEscrever() { return daEquipe() && request.auth.token.get('demo', false) != true; }
 
     match /motores/{doc} {
       allow read:   if daEquipe();
